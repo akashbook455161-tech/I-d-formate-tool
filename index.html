@@ -1,0 +1,641 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Aadhaar/PAN Format Tool</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <style>
+        :root {
+            --primary-color: #4f46e5;
+            --primary-hover: #4338ca;
+            --secondary-color: #4b5563;
+            --secondary-hover: #374151;
+            --bg-color: #f3f4f6;
+            --surface-color: #ffffff;
+            --border-color: #d1d5db;
+            --text-primary: #111827;
+            --text-secondary: #6b7280;
+            --success-color: #16a34a;
+            --shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+            --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -2px rgb(0 0 0 / 0.1);
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        html, body {
+            height: 100%;
+            margin: 0;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-primary);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 1rem;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 1100px;
+            background-color: var(--surface-color);
+            border-radius: 0.75rem;
+            box-shadow: var(--shadow-lg);
+            padding: 1.5rem 2rem;
+            display: flex;
+            gap: 2rem;
+        }
+
+        .controls {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .preview-area {
+            flex: 1.5;
+            display: flex;
+            flex-direction: column;
+        }
+
+        h1 {
+            font-size: 1.5rem;
+            font-weight: 700;
+            margin: 0 0 0.25rem 0;
+        }
+
+        p.subtitle {
+            font-size: 0.875rem;
+            color: var(--text-secondary);
+            margin: 0 0 1.5rem 0;
+        }
+
+        .input-group {
+            margin-bottom: 1rem;
+        }
+
+        label {
+            display: block;
+            font-weight: 600;
+            font-size: 0.875rem;
+            margin-bottom: 0.5rem;
+        }
+
+        input[type="file"], input[type="number"], input[type="text"] {
+            width: 100%;
+            padding: 0.6rem 0.75rem;
+            border: 1px solid var(--border-color);
+            border-radius: 0.375rem;
+            background-color: #fff;
+            font-family: inherit;
+            font-size: 0.875rem;
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+        input:focus-visible {
+            outline: none;
+            border-color: var(--primary-color);
+            box-shadow: 0 0 0 2px rgba(79, 70, 229, 0.3);
+        }
+
+        .paste-zone {
+            border: 2px dashed var(--border-color);
+            border-radius: 0.5rem;
+            padding: 1rem;
+            text-align: center;
+            cursor: pointer;
+            transition: background-color 0.2s, border-color 0.2s;
+            background-color: #fafafa;
+        }
+        .paste-zone:hover {
+            border-color: var(--primary-color);
+            background-color: #f5f3ff;
+        }
+        .paste-zone small {
+            color: var(--text-secondary);
+        }
+        .paste-status {
+            font-weight: 600;
+            color: var(--success-color);
+            margin-left: 0.5rem;
+        }
+
+        .control-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1rem;
+        }
+        
+        .button-group {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 0.75rem;
+            margin-top: auto; /* Pushes buttons to the bottom */
+        }
+
+        button {
+            padding: 0.6rem 1rem;
+            border: none;
+            border-radius: 0.375rem;
+            cursor: pointer;
+            font-size: 0.875rem;
+            font-weight: 600;
+            font-family: inherit;
+            transition: background-color 0.2s, box-shadow 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+        }
+        button:focus-visible {
+            outline: none;
+            box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.4);
+        }
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        button svg {
+            width: 1rem;
+            height: 1rem;
+        }
+
+        .btn-primary { background-color: var(--primary-color); color: white; }
+        .btn-primary:hover:not(:disabled) { background-color: var(--primary-hover); }
+
+        .btn-secondary { background-color: var(--secondary-color); color: white; }
+        .btn-secondary:hover:not(:disabled) { background-color: var(--secondary-hover); }
+
+        #preview-container {
+            border: 2px dashed var(--border-color);
+            border-radius: 0.5rem;
+            height: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background-color: #fafafa;
+            overflow: hidden;
+            padding: 1rem;
+        }
+        #preview-image {
+            max-width: 100%;
+            max-height: 100%;
+            object-fit: contain;
+            border-radius: 0.25rem;
+            box-shadow: var(--shadow);
+        }
+
+        .rotation-controls {
+            display: flex;
+            justify-content: center;
+            gap: 1rem;
+            margin-top: 1rem;
+        }
+        .rotation-group {
+            display: flex;
+            gap: 0.5rem;
+            align-items: center;
+            background-color: #f9fafb;
+            padding: 0.5rem 1rem;
+            border-radius: 0.5rem;
+            border: 1px solid var(--border-color);
+        }
+        .rotation-group span {
+            font-weight: 600;
+            font-size: 0.875rem;
+            color: var(--text-primary);
+        }
+        .rotation-group button {
+            padding: 0.4rem 0.6rem;
+            background-color: #e5e7eb;
+            color: var(--text-secondary);
+            font-size: 0.75rem;
+            font-weight: 500;
+        }
+        .rotation-group button:hover:not(:disabled) {
+            background-color: #d1d5db;
+            color: var(--text-primary);
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="controls">
+        <div>
+            <h1>ID Format Tool</h1>
+            <p class="subtitle">Paste or upload images to format them side-by-side.</p>
+        </div>
+        
+        <div class="control-grid">
+            <div class="paste-zone" id="front-paste-zone">
+                <label for="front-image">Front Side<span class="paste-status" id="front-paste-status"></span></label>
+                <small>Paste or click to upload</small>
+                <input type="file" id="front-image" accept="image/*" hidden>
+            </div>
+            <div class="paste-zone" id="back-paste-zone">
+                <label for="back-image">Back Side<span class="paste-status" id="back-paste-status"></span></label>
+                <small>Paste or click to upload</small>
+                <input type="file" id="back-image" accept="image/*" hidden>
+            </div>
+        </div>
+
+        <div class="control-grid">
+            <div class="input-group">
+                <label for="spacing">Spacing (px)</label>
+                <input type="number" id="spacing" value="20">
+            </div>
+            <div class="input-group">
+                <label for="margin">Margin (px)</label>
+                <input type="number" id="margin" value="20">
+            </div>
+        </div>
+
+        <div class="control-grid">
+            <div class="input-group">
+                <label for="target-size">JPG Size (KB)</label>
+                <input type="number" id="target-size" placeholder="Optional">
+            </div>
+            <div class="input-group">
+                <label for="custom-filename">Filename</label>
+                <input type="text" id="custom-filename" placeholder="Aadhaar_Card">
+            </div>
+        </div>
+
+        <div class="button-group">
+            <button id="download-jpg-btn" class="btn-secondary" disabled><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" /></svg>Download JPG</button>
+            <button id="download-pdf-btn" class="btn-secondary" disabled><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" /></svg>Download PDF</button>
+            <button id="update-preview-btn" class="btn-primary"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M2.036 12.322a1.012 1.012 0 010-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178z" /><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /></svg>Update Preview</button>
+            <button id="reset-btn" class="btn-secondary" style="background-color: #d1d5db; color: var(--text-primary);"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0011.664 0l3.181-3.183m-4.991-2.695v4.992h-4.992" /></svg>Reset</button>
+        </div>
+    </div>
+
+    <div class="preview-area">
+        <div id="preview-container">
+            <img id="preview-image" src="" alt="Image preview will appear here">
+        </div>
+        <div class="rotation-controls">
+            <div class="rotation-group">
+                <span>Front:</span>
+                <button id="rotate-front-left"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M15 15l-6 6m0 0l-6-6m6 6V9a6 6 0 0112 0v3" /></svg> Left</button>
+                <button id="rotate-front-right"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M9 9l6-6m0 0l6 6m-6-6v12a6 6 0 01-12 0v-3" /></svg> Right</button>
+            </div>
+            <div class="rotation-group">
+                <span>Back:</span>
+                <button id="rotate-back-left"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M15 15l-6 6m0 0l-6-6m6 6V9a6 6 0 0112 0v3" /></svg> Left</button>
+                <button id="rotate-back-right"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M9 9l6-6m0 0l6 6m-6-6v12a6 6 0 01-12 0v-3" /></svg> Right</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Constants
+    const CR80_WIDTH_PX = 1012; // Standard CR80 width at 300 DPI
+    const CR80_HEIGHT_PX = 638; // Standard CR80 height at 300 DPI
+
+    // DOM Elements
+    const dom = {
+        frontImageInput: document.getElementById('front-image'),
+        backImageInput: document.getElementById('back-image'),
+        frontPasteZone: document.getElementById('front-paste-zone'),
+        backPasteZone: document.getElementById('back-paste-zone'),
+        frontPasteStatus: document.getElementById('front-paste-status'),
+        backPasteStatus: document.getElementById('back-paste-status'),
+        spacingInput: document.getElementById('spacing'),
+        marginInput: document.getElementById('margin'),
+        targetSizeInput: document.getElementById('target-size'),
+        filenameInput: document.getElementById('custom-filename'),
+        previewImage: document.getElementById('preview-image'),
+        downloadJpgBtn: document.getElementById('download-jpg-btn'),
+        downloadPdfBtn: document.getElementById('download-pdf-btn'),
+        updatePreviewBtn: document.getElementById('update-preview-btn'),
+        resetBtn: document.getElementById('reset-btn'),
+        rotateFrontLeftBtn: document.getElementById('rotate-front-left'),
+        rotateFrontRightBtn: document.getElementById('rotate-front-right'),
+        rotateBackLeftBtn: document.getElementById('rotate-back-left'),
+        rotateBackRightBtn: document.getElementById('rotate-back-right'),
+    };
+
+    // State variables
+    let composedCanvas = null;
+    let frontImageSrc = null; // Stores data URL or blob URL of the original image
+    let backImageSrc = null;  // Stores data URL or blob URL of the original image
+    let frontRotation = 0; // Current rotation in degrees (0, 90, 180, 270)
+    let backRotation = 0;  // Current rotation in degrees (0, 90, 180, 270)
+
+    // --- Core Logic ---
+    function setDownloadButtonsState(isDisabled) {
+        dom.downloadJpgBtn.disabled = isDisabled;
+        dom.downloadPdfBtn.disabled = isDisabled;
+    }
+
+    // Main function to update the preview canvas
+    async function updateAndCompose() {
+        if (!frontImageSrc || !backImageSrc) {
+            setDownloadButtonsState(true);
+            return;
+        }
+
+        try {
+            const frontImg = await loadImage(frontImageSrc);
+            const backImg = await loadImage(backImageSrc);
+
+            const spacing = parseInt(dom.spacingInput.value, 10) || 0;
+            const margin = parseInt(dom.marginInput.value, 10) || 0;
+
+            // Calculate rotated dimensions for source images to determine canvas size
+            const frontRotatedDims = getRotatedDimensions(frontImg.naturalWidth, frontImg.naturalHeight, frontRotation);
+            const backRotatedDims = getRotatedDimensions(backImg.naturalWidth, backImg.naturalHeight, backRotation);
+
+            const canvasWidth = margin * 2 + frontRotatedDims.width + backRotatedDims.width + spacing;
+            const canvasHeight = margin * 2 + Math.max(frontRotatedDims.height, backRotatedDims.height);
+            
+            const canvas = document.createElement('canvas');
+            canvas.width = canvasWidth;
+            canvas.height = canvasHeight;
+            const ctx = canvas.getContext('2d');
+
+            ctx.fillStyle = '#FFFFFF';
+            ctx.fillRect(0, 0, canvasWidth, canvasHeight);
+
+            // Draw front image with current rotation
+            drawRotatedImage(ctx, frontImg, margin, margin, frontRotation);
+
+            // Draw back image with current rotation
+            const backImageX = margin + frontRotatedDims.width + spacing;
+            drawRotatedImage(ctx, backImg, backImageX, margin, backRotation);
+            
+            composedCanvas = canvas;
+            dom.previewImage.src = composedCanvas.toDataURL('image/png');
+            setDownloadButtonsState(false);
+
+        } catch (error) {
+            console.error('Error composing image:', error);
+            alert('Could not process the images for preview.');
+            resetForm();
+        }
+    }
+
+    /**
+     * Helper to load an image from a URL (data URL or blob URL)
+     * @param {string} src - Image source URL
+     * @returns {Promise<HTMLImageElement>}
+     */
+    function loadImage(src) {
+        return new Promise((resolve, reject) => {
+            const img = new Image();
+            img.onload = () => resolve(img);
+            img.onerror = () => reject(new Error('Failed to load image.'));
+            img.src = src;
+        });
+    }
+
+    /**
+     * Draws an image on the canvas with rotation, maintaining its original dimensions.
+     * @param {CanvasRenderingContext2D} ctx - The canvas rendering context.
+     * @param {HTMLImageElement} img - The image to draw.
+     * @param {number} x - The x-coordinate of the top-left corner of where the image should start.
+     * @param {number} y - The y-coordinate of the top-left corner of where the image should start.
+     * @param {number} degrees - Rotation in degrees (0, 90, 180, 270).
+     */
+    function drawRotatedImage(ctx, img, x, y, degrees) {
+        ctx.save();
+        
+        const { width: rotatedWidth, height: rotatedHeight } = getRotatedDimensions(img.naturalWidth, img.naturalHeight, degrees);
+
+        // Translate to the center of the rotated image's bounding box relative to its desired top-left position
+        ctx.translate(x + rotatedWidth / 2, y + rotatedHeight / 2);
+        ctx.rotate(degrees * Math.PI / 180);
+        
+        // Draw the image. It will be drawn centered relative to its original dimensions.
+        ctx.drawImage(img, -img.naturalWidth / 2, -img.naturalHeight / 2, img.naturalWidth, img.naturalHeight);
+        
+        ctx.restore();
+    }
+
+    /**
+     * Calculates the width and height of an image after rotation.
+     * This is useful for determining the bounding box for canvas sizing.
+     * @param {number} width - Original image width.
+     * @param {number} height - Original image height.
+     * @param {number} degrees - Rotation in degrees (0, 90, 180, 270).
+     * @returns {{width: number, height: number}}
+     */
+    function getRotatedDimensions(width, height, degrees) {
+        if (degrees === 90 || degrees === 270) {
+            return { width: height, height: width };
+        }
+        return { width: width, height: height };
+    }
+
+
+    // --- Event Handlers ---
+    
+    // Handles a file being chosen via the input element
+    async function handleFileSelected(event, imageType) {
+        const file = event.target.files[0];
+        if (file) {
+            try {
+                const url = URL.createObjectURL(file); // Create a blob URL
+                if (imageType === 'front') {
+                    if (frontImageSrc) URL.revokeObjectURL(frontImageSrc); // Clean up old URL
+                    frontImageSrc = url;
+                    frontRotation = 0; // Reset rotation on new image
+                    dom.frontPasteStatus.textContent = `✓ Loaded`;
+                } else {
+                    if (backImageSrc) URL.revokeObjectURL(backImageSrc); // Clean up old URL
+                    backImageSrc = url;
+                    backRotation = 0; // Reset rotation on new image
+                    dom.backPasteStatus.textContent = `✓ Loaded`;
+                }
+                updateAndCompose();
+            } catch (error) {
+                console.error(`Error loading ${imageType} image:`, error);
+                alert(`Could not load ${imageType} image.`);
+                event.target.value = ''; // Clear file input
+                if (imageType === 'front') {
+                    frontImageSrc = null;
+                    dom.frontPasteStatus.textContent = '';
+                } else {
+                    backImageSrc = null;
+                    dom.backPasteStatus.textContent = '';
+                }
+            }
+        }
+    }
+
+    // Handles an image pasted from clipboard
+    async function handlePastedImage(imageFile, targetInput, statusElement, imageType) {
+        const url = URL.createObjectURL(imageFile); // Create a blob URL
+        if (imageType === 'front') {
+            if (frontImageSrc) URL.revokeObjectURL(frontImageSrc);
+            frontImageSrc = url;
+            frontRotation = 0;
+            dom.frontPasteStatus.textContent = `✓ Loaded`;
+        } else {
+            if (backImageSrc) URL.revokeObjectURL(backImageSrc);
+            backImageSrc = url;
+            backRotation = 0;
+            dom.backPasteStatus.textContent = `✓ Loaded`;
+        }
+        // Set the file to the input for consistency, though we use the URL directly
+        const dataTransfer = new DataTransfer();
+        dataTransfer.items.add(imageFile);
+        targetInput.files = dataTransfer.files;
+        updateAndCompose();
+    }
+
+    // Handles global paste event anywhere on the document
+    function handleGlobalPaste(event) {
+        // If the paste happens inside a specific paste zone, let its handler manage it
+        if (dom.frontPasteZone.contains(event.target) || dom.backPasteZone.contains(event.target)) {
+            return;
+        }
+
+        const items = (event.clipboardData || window.clipboardData).items;
+        let imageFile = null;
+        for (const item of items) {
+            if (item.kind === 'file' && item.type.startsWith('image/')) {
+                imageFile = item.getAsFile();
+                break;
+            }
+        }
+
+        if (imageFile) {
+            event.preventDefault(); // Prevent default paste behavior
+            if (!frontImageSrc) {
+                handlePastedImage(imageFile, dom.frontImageInput, dom.frontPasteStatus, 'front');
+            } else if (!backImageSrc) {
+                handlePastedImage(imageFile, dom.backImageInput, dom.backPasteStatus, 'back');
+            }
+        }
+    }
+
+    // Handles paste event specific to an image zone
+    function handleZonePaste(event, targetInput, statusElement, imageType) {
+        event.preventDefault();
+        const items = (event.clipboardData || window.clipboardData).items;
+        let imageFile = null;
+        for (const item of items) {
+            if (item.kind === 'file' && item.type.startsWith('image/')) {
+                imageFile = item.getAsFile();
+                break;
+            }
+        }
+
+        if (imageFile) {
+            handlePastedImage(imageFile, targetInput, statusElement, imageType);
+        } else {
+            statusElement.textContent = 'No image found!';
+            setTimeout(() => { statusElement.textContent = ''; }, 3000);
+        }
+    }
+    
+    function getFinalFilename() {
+        const customName = dom.filenameInput.value.trim();
+        return customName || dom.filenameInput.placeholder || 'Formatted_ID';
+    }
+
+    function downloadJPG() {
+        if (!composedCanvas) return;
+        const finalName = getFinalFilename();
+        const targetKB = parseInt(dom.targetSizeInput.value, 10);
+        let quality = 0.92;
+        if (!isNaN(targetKB) && targetKB > 0) {
+            quality = Math.max(0.1, Math.min(1.0, (targetKB / 200)));
+        }
+        const link = document.createElement('a');
+        link.href = composedCanvas.toDataURL('image/jpeg', quality);
+        link.download = `${finalName}.jpg`;
+        link.click();
+    }
+
+    function downloadPDF() {
+        if (!composedCanvas) return;
+        const finalName = getFinalFilename();
+        const { jsPDF } = window.jspdf;
+        const imgData = composedCanvas.toDataURL('image/jpeg', 1.0);
+        const imgWidth = composedCanvas.width;
+        const imgHeight = composedCanvas.height;
+        // PDF orientation based on the composed image's aspect ratio
+        const orientation = imgWidth > imgHeight ? 'l' : 'p'; 
+        const pdf = new jsPDF({ orientation, unit: 'pt', format: [imgWidth, imgHeight] });
+        pdf.addImage(imgData, 'JPEG', 0, 0, imgWidth, imgHeight);
+        pdf.save(`${finalName}.pdf`);
+    }
+
+    // Rotates the specified image by 90 degrees in the given direction
+    function rotateImage(imageType, direction) {
+        if (imageType === 'front' && frontImageSrc) {
+            frontRotation = (frontRotation + direction * 90) % 360;
+            if (frontRotation < 0) frontRotation += 360; // Ensure positive degrees
+        } else if (imageType === 'back' && backImageSrc) {
+            backRotation = (backRotation + direction * 90) % 360;
+            if (backRotation < 0) backRotation += 360; // Ensure positive degrees
+        }
+        updateAndCompose(); // Redraw the canvas with new rotation
+    }
+
+    function resetForm() {
+        // Revoke any existing object URLs to prevent memory leaks
+        if (frontImageSrc) URL.revokeObjectURL(frontImageSrc);
+        if (backImageSrc) URL.revokeObjectURL(backImageSrc);
+
+        dom.frontImageInput.value = '';
+        dom.backImageInput.value = '';
+        dom.spacingInput.value = 20;
+        dom.marginInput.value = 20;
+        dom.targetSizeInput.value = '';
+        dom.filenameInput.value = '';
+        dom.previewImage.src = ''; // Clear preview
+        dom.frontPasteStatus.textContent = '';
+        dom.backPasteStatus.textContent = '';
+        
+        composedCanvas = null;
+        frontImageSrc = null;
+        backImageSrc = null;
+        frontRotation = 0;
+        backRotation = 0;
+        setDownloadButtonsState(true);
+    }
+    
+    // --- Event Listeners ---
+    document.addEventListener('paste', handleGlobalPaste);
+
+    dom.frontPasteZone.addEventListener('click', () => dom.frontImageInput.click());
+    dom.backPasteZone.addEventListener('click', () => dom.backImageInput.click());
+    
+    dom.frontImageInput.addEventListener('change', (e) => handleFileSelected(e, 'front'));
+    dom.backImageInput.addEventListener('change', (e) => handleFileSelected(e, 'back'));
+
+    // Update preview when spacing or margin changes
+    [dom.spacingInput, dom.marginInput].forEach(el => el.addEventListener('input', updateAndCompose));
+    
+    dom.frontPasteZone.addEventListener('paste', (e) => handleZonePaste(e, dom.frontImageInput, dom.frontPasteStatus, 'front'));
+    dom.backPasteZone.addEventListener('paste', (e) => handleZonePaste(e, dom.backImageInput, dom.backPasteStatus, 'back'));
+    
+    dom.updatePreviewBtn.addEventListener('click', updateAndCompose);
+    dom.downloadJpgBtn.addEventListener('click', downloadJPG);
+    dom.downloadPdfBtn.addEventListener('click', downloadPDF);
+    dom.resetBtn.addEventListener('click', resetForm);
+
+    // Rotation button listeners
+    dom.rotateFrontLeftBtn.addEventListener('click', () => rotateImage('front', -1)); // -1 for left (counter-clockwise)
+    dom.rotateFrontRightBtn.addEventListener('click', () => rotateImage('front', 1));  // 1 for right (clockwise)
+    dom.rotateBackLeftBtn.addEventListener('click', () => rotateImage('back', -1));
+    dom.rotateBackRightBtn.addEventListener('click', () => rotateImage('back', 1));
+
+    // Initialize state
+    setDownloadButtonsState(true);
+
+</script>
+</body>
+</html>
